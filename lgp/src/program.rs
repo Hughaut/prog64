@@ -23,20 +23,6 @@ pub fn apply_operation(op: Op, a: f32, b: f32) -> f32 {
     }
 }
 
-#[cfg(test)]
-mod tests_apply_operation {
-    use super::*;
-
-    #[test]
-    fn test_apply_operation() {
-        assert_eq!(apply_operation(Op::Add, 2.0, 3.0), 5.0);
-        assert_eq!(apply_operation(Op::Sub, 5.0, 3.0), 2.0);
-        assert_eq!(apply_operation(Op::Mul, 2.0, 3.0), 6.0);
-        assert_eq!(apply_operation(Op::Div, 6.0, 3.0), 2.0);
-        assert_eq!(apply_operation(Op::Div, 6.0, 0.0), 0.0); // division par zéro
-    }
-}
-
 /// Structure représentant un programme composé de 8 instructions codées sur 64 bits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Program (pub u64);
@@ -73,5 +59,14 @@ mod tests_program {
         let inputs = [1.0, 2.0, 3.0, 4.0];
         let result = program.run(inputs);
         assert_eq!(result, 1.5);
+    }
+
+     #[test]
+    fn test_apply_operation() {
+        assert_eq!(apply_operation(Op::Add, 2.0, 3.0), 5.0);
+        assert_eq!(apply_operation(Op::Sub, 5.0, 3.0), 2.0);
+        assert_eq!(apply_operation(Op::Mul, 2.0, 3.0), 6.0);
+        assert_eq!(apply_operation(Op::Div, 6.0, 3.0), 2.0);
+        assert_eq!(apply_operation(Op::Div, 6.0, 0.0), 0.0); // division par zéro
     }
 }

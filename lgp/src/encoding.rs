@@ -36,19 +36,6 @@ impl From<u8> for Reg {
     }
 }
 
-#[cfg(test)]
-mod tests_reg {
-    use super::*;
-
-    #[test]
-    fn test_from_reg() {
-        assert_eq!(Reg::R0, Reg::from(0));
-        assert_eq!(Reg::R1, Reg::from(1));
-        assert_eq!(Reg::R2, Reg::from(2));
-        assert_eq!(Reg::R3, Reg::from(3));
-    }
-}
-
 /// 4 entrées (codées sur 2 bits)
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Input {
@@ -67,19 +54,6 @@ impl From<u8> for Input {
             0b11 => Input::I3,
             _ => unreachable!("a 2-bit field can only be 0 to 3"),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests_input {
-    use super::*;
-
-    #[test]
-    fn test_from_input() {
-        assert_eq!(Input::I0, Input::from(0));
-        assert_eq!(Input::I1, Input::from(1));
-        assert_eq!(Input::I2, Input::from(2));
-        assert_eq!(Input::I3, Input::from(3));
     }
 }
 
@@ -104,18 +78,6 @@ impl From<u8> for Op {
     }
 }
 
-#[cfg(test)]
-mod tests_op {
-    use super::*;
-
-    #[test]
-    fn test_from_op() {
-        assert_eq!(Op::Add, Op::from(0));
-        assert_eq!(Op::Sub, Op::from(1));
-        assert_eq!(Op::Mul, Op::from(2));
-        assert_eq!(Op::Div, Op::from(3));
-    }
-}
 
 /// Fonction d'extraction de bits d'un entier non signé u64 à partir d'une position de départ et d'une longueur spécifiée.
 fn extract_bits(value: u64, start: u8, length: u8) -> Option<u8> {
@@ -123,31 +85,6 @@ fn extract_bits(value: u64, start: u8, length: u8) -> Option<u8> {
         return None;
     }
     Some(((value >> start) & ((1u64 << length) - 1)) as u8)
-}
-
-#[cfg(test)]
-mod tests_extract_bits {
-    use super::*;
-
-    #[test]
-    fn test_extract_bits() {
-        assert_eq!(extract_bits(0b1011_0110, 0, 4), Some(0b0110));
-        assert_eq!(extract_bits(0xDEAD_BEEF, 16, 8), Some(0xAD)); // octet 2
-        assert_eq!(extract_bits(0xDEAD_BEEF, 24, 8), Some(0xDE)); // octet 3 (poids fort)
-        assert_eq!(extract_bits(0xDEAD_BEEF, 0, 8),  Some(0xEF)); // octet 0 (poids faible)
-
-        // cas u64 : octet de poids fort d'un grand nombre
-        assert_eq!(extract_bits(0x0123_4567_89AB_CDEF, 56, 8), Some(0x01));
-        assert_eq!(extract_bits(0x0123_4567_89AB_CDEF, 0, 8),  Some(0xEF));
-        assert_eq!(extract_bits(0xFFFF_FFFF_FFFF_FFFF, 56, 8), Some(0xFF));
-
-        // cas limites
-        assert_eq!(extract_bits(0x1, 0, 9),   None); // > 8 bits, ne tient pas dans un u8
-        assert_eq!(extract_bits(0x1, 64, 1),  None); // start hors bornes
-        assert_eq!(extract_bits(0x1, 62, 3),  None); // déborde du u64
-        assert_eq!(extract_bits(0x1, 0, 0),   None); // longueur nulle
-        assert_eq!(extract_bits(0x1, 63, 1),  Some(0)); // fenêtre valide au bord
-    }
 }
 
 /// Une instruction avec la logique suivante :
@@ -192,11 +129,55 @@ pub fn decode_instruction(program: u64, line: usize) -> Instruction {
 }
 
 #[cfg(test)]
-mod tests_decode_instruction {
+mod tests_encoding {
     use super::*;
 
     #[test]
-    fn test_multiple_lines() {
+    fn test_extract_bits() {
+        assert_eq!(extract_bits(0b1011_0110, 0, 4), Some(0b0110));
+        assert_eq!(extract_bits(0xDEAD_BEEF, 16, 8), Some(0xAD)); // octet 2
+        assert_eq!(extract_bits(0xDEAD_BEEF, 24, 8), Some(0xDE)); // octet 3 (poids fort)
+        assert_eq!(extract_bits(0xDEAD_BEEF, 0, 8),  Some(0xEF)); // octet 0 (poids faible)
+
+        // cas u64 : octet de poids fort d'un grand nombre
+        assert_eq!(extract_bits(0x0123_4567_89AB_CDEF, 56, 8), Some(0x01));
+        assert_eq!(extract_bits(0x0123_4567_89AB_CDEF, 0, 8),  Some(0xEF));
+        assert_eq!(extract_bits(0xFFFF_FFFF_FFFF_FFFF, 56, 8), Some(0xFF));
+
+        // cas limites
+        assert_eq!(extract_bits(0x1, 0, 9),   None); // > 8 bits, ne tient pas dans un u8
+        assert_eq!(extract_bits(0x1, 64, 1),  None); // start hors bornes
+        assert_eq!(extract_bits(0x1, 62, 3),  None); // déborde du u64
+        assert_eq!(extract_bits(0x1, 0, 0),   None); // longueur nulle
+        assert_eq!(extract_bits(0x1, 63, 1),  Some(0)); // fenêtre valide au bord
+    }
+
+    #[test]
+    fn test_from_op() {
+        assert_eq!(Op::Add, Op::from(0));
+        assert_eq!(Op::Sub, Op::from(1));
+        assert_eq!(Op::Mul, Op::from(2));
+        assert_eq!(Op::Div, Op::from(3));
+    }
+    
+    #[test]
+    fn test_from_input() {
+        assert_eq!(Input::I0, Input::from(0));
+        assert_eq!(Input::I1, Input::from(1));
+        assert_eq!(Input::I2, Input::from(2));
+        assert_eq!(Input::I3, Input::from(3));
+    }
+
+    #[test]
+    fn test_from_reg() {
+        assert_eq!(Reg::R0, Reg::from(0));
+        assert_eq!(Reg::R1, Reg::from(1));
+        assert_eq!(Reg::R2, Reg::from(2));
+        assert_eq!(Reg::R3, Reg::from(3));
+    }
+
+    #[test]
+    fn test_decode_instruction_multiple_lines() {
         let program = 0b11_10_01_00u64 | (0b00_01_10_11u64 << 8) | (0b01_00_11_10u64 << 16) | (0b10_11_00_01u64 << 24) 
             | (0b00_00_00_00u64 << 32) | (0b11_11_11_11u64 << 40) | (0b01_01_01_01u64 << 48) | (0b10_10_10_10u64 << 56);
 

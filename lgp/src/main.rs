@@ -18,16 +18,4 @@ fn main() {
     let mut eval_rng = PCGRng::seed(BASE_SEED);
     let score = evaluate_program(&best, &mut env, &mut eval_rng);
     println!("Score de vérification : {}", score);
-    /*
-    loop {
-        let action = (rng.next_u32() % 4) as f32;
-        let (_, reward, done) = env.step(action, &mut rng);
-
-        total_reward += reward;
-        if done {
-            break;
-        }
-    }
-
-    println!("Total reward: {}", total_reward)*/
 }
