@@ -17,6 +17,20 @@ const INPUT_START: u8 = 4;
 /// bits 6-7 : opération
 const OP_START: u8 = 6;
 
+/// Paramètres d'entrainement
+/// Seed de base
+const BASE_SEED: u64 = 1;
+/// Taille de la population
+const POPULATION_SIZE: u64 = 100;
+/// Taux de mutation
+const MUTATION_RATE: f32 = 0.05;
+/// Nombre d'épisodes par évaluation
+const NB_EPISODES_PER_EVAL: u64 = 10;
+/// Nombre de générations d'entrainement
+const NB_GENERATIONS: u64 = 100;
+/// Ratio de survivants après chaque génération
+const SURVIVOR_RATIO: f32 = 0.5;
+
 /// 4 registres (codés sur 2 bits)
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Reg {
@@ -312,7 +326,7 @@ mod tests_program {
 /// Elle joue un épisode complet et retourne le nombre de pas effectués
 /// On utilise env.resest pour initialiser l'environnement aléatoirement
 /// Puis on exectute le programme jusqu'à ce que donne = true
-fn evaluate(program: &Program, env: &mut CartPole, rng: &mut PCGRng) -> env::Score {
+fn evaluate_program(program: &Program, env: &mut CartPole, rng: &mut PCGRng) -> env::Score {
     let mut total_reward = 0.0;
     let mut done = false;
 
@@ -329,17 +343,117 @@ fn evaluate(program: &Program, env: &mut CartPole, rng: &mut PCGRng) -> env::Sco
     total_reward
 }
 
+fn evaluate_population(population: &[Program]) -> Vec<(Program, env::Score)> {
+    let mut scored = Vec::with_capacity(population.len());
+
+    for program in population {
+        let mut total = 0.0;
+        
+        for episode in 0..NB_EPISODES_PER_EVAL {
+            let mut episode_rng = PCGRng::seed(BASE_SEED + episode as u64); // Seed unique pour chaque épisode
+            let mut env = CartPole::default();
+            let score = evaluate_program(program, &mut env, &mut episode_rng);
+            total += score;
+        }
+        scored.push((*program, total / NB_EPISODES_PER_EVAL as f32));
+    }
+    scored
+}
+
+fn initial_population(rng: &mut PCGRng) -> Vec<Program> {
+    let mut population = Vec::with_capacity(POPULATION_SIZE as usize);
+    for _ in 0..POPULATION_SIZE {
+        let program = Program((rng.next_u32() as u64) | ((rng.next_u32() as u64) << 32));
+        population.push(program);
+    }
+    population
+}
+
+fn select_survivors(scored: &[(Program, env::Score)]) -> Vec<Program> {
+    // On choisi le nombre de survivants en fonction du ratio
+    let nb_survivors = ((scored.len() as f32) * SURVIVOR_RATIO) as usize;
+
+    // On prends les nb_survivors meilleurs programmes, la liste est déjà triée
+    // On garde les programmes avec les meilleurs scores
+    scored.iter()
+        .take(nb_survivors)
+        .map(|(p, _)| *p)
+        .collect()
+}
+
+/// Fonction de mutation d'un programme
+/// Chaque bit du programme a une probabilité MUTATION_RATE d'être inversé
+/// On utilise un masque pour déterminer quels bits seront mutés, puis on applique ce masque au programme original avec un XOR.
+fn mutate (program: &Program, rng: &mut PCGRng) -> Program {
+    let mut mask : u64 = 0;
+
+    for i in 0..64 {
+        if (rng.next_u32() as f32) / (u32::MAX as f32) < MUTATION_RATE {
+            mask |= 1u64 << i;
+        }
+    }
+    Program(program.0 ^ mask)
+}
+/// Fonction de génération de la prochaine génération de programmes
+/// On prend les survivants et on génère de nouveaux programmes en les mutatant
+/// On continue jusqu'à ce que la taille de la population soit atteinte
+fn next_generation(survivors: &[Program], rng : &mut PCGRng) -> Vec<Program> {
+    let mut next: Vec<Program> = survivors.to_vec();
+
+    while next.len() < POPULATION_SIZE as usize {
+        let parent = &survivors[(rng.next_u32() as usize) % survivors.len()];
+        next.push(mutate(parent, rng));
+    }
+    next
+}
+
+fn train(rng: &mut PCGRng) -> Program {
+    let mut population = initial_population(rng);
+
+    for generation in 1..=NB_GENERATIONS {
+        // Evaluation de la population
+        let mut scored = evaluate_population(&population);
+
+        // Tri par score décroissant, le meilleur est scored[0]
+        // Le tri est fait ici et non dans evaluate_population
+        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        let (best_program, best_score) = scored[0];
+
+        // Critère d'arrêt : si le meilleur score est supérieur ou égal à 500, on arrête l'entrainement
+        if best_score >= 500.0 {
+            println!("Objectif atteint à la génération {} !", generation);
+            return best_program
+        }
+
+        // Sélection des survivants
+        let survivors = select_survivors(&scored);
+        population = next_generation(&survivors, rng);
+    }
+
+    // Limite de générations atteinte sans atteindre 500 : réévaluer la
+    // dernière population et retourner le meilleur.
+    let mut scored = evaluate_population(&population);
+    scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    scored[0].0
+}
+
 fn main() {
     let seed = 1;
     let mut rng = PCGRng::seed(seed);
     let mut env = CartPole::default();
 
-    let program = Program(0);
+    let best = train(&mut rng);
 
-    let score = evaluate(&program, &mut env, &mut rng);
-    println!("Score du programme : {}", score);
-    /*let mut total_reward = 0.0;
+    println!("Meilleur programme : {:064b}", best.0);
 
+    // Score de contrôle du meilleur programme, sur un épisode neuf
+
+    
+    let mut env = CartPole::default();
+    let mut eval_rng = PCGRng::seed(BASE_SEED);
+    let score = evaluate_program(&best, &mut env, &mut eval_rng);
+    println!("Score de vérification : {}", score);
+    /*
     loop {
         let action = (rng.next_u32() % 4) as f32;
         let (_, reward, done) = env.step(action, &mut rng);
