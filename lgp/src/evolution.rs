@@ -27,11 +27,11 @@ fn select_survivors(scored: &[(Program, env::Score)]) -> Vec<Program> {
 /// Fonction de mutation d'un programme
 /// Chaque bit du programme a une probabilité MUTATION_RATE d'être inversé
 /// On utilise un masque pour déterminer quels bits seront mutés, puis on applique ce masque au programme original avec un XOR.
-pub fn mutate (program: &Program, rng: &mut PCGRng) -> Program {
+pub fn mutate (program: &Program, rng: &mut PCGRng, mutation_rate: f32) -> Program {
     let mut mask : u64 = 0;
 
     for i in 0..64 {
-        if (rng.next_u32() as f32) / (u32::MAX as f32) < MUTATION_RATE {
+        if (rng.next_u32() as f32) / (u32::MAX as f32) < mutation_rate {
             mask |= 1u64 << i;
         }
     }
@@ -40,12 +40,13 @@ pub fn mutate (program: &Program, rng: &mut PCGRng) -> Program {
 /// Fonction de génération de la prochaine génération de programmes
 /// On prend les survivants et on génère de nouveaux programmes en les mutatant
 /// On continue jusqu'à ce que la taille de la population soit atteinte
+/// Avec le XOR mutation rate à 0.0 ne change rien et à 1.0 inverse tous les bits
 pub fn next_generation(survivors: &[Program], rng : &mut PCGRng) -> Vec<Program> {
     let mut next: Vec<Program> = survivors.to_vec();
 
     while next.len() < POPULATION_SIZE as usize {
         let parent = &survivors[(rng.next_u32() as usize) % survivors.len()];
-        next.push(mutate(parent, rng));
+        next.push(mutate(parent, rng, MUTATION_RATE));
     }
     next
 }
@@ -73,9 +74,113 @@ pub fn train(rng: &mut PCGRng) -> Program {
         population = next_generation(&survivors, rng);
     }
 
-    // Limite de générations atteinte sans atteindre 500 : réévaluer la
-    // dernière population et retourner le meilleur.
+    // Limite de générations atteinte sans atteindre 500 : réévaluer la dernière population et retourner le meilleur.
     let mut scored = evaluate_population(&population);
     scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     scored[0].0
+}
+
+#[cfg(test)]
+mod tests_evolution {
+    use super::*;
+
+    // ---------- Mutation ----------
+
+    #[test]
+    fn test_mutate_rate_0_inchange() {
+        let mut rng = PCGRng::seed(1);
+        let program = Program(0xDEAD_BEEF_CAFE_F00D);
+        assert_eq!(mutate(&program, &mut rng, 0.0), program);
+    }
+
+    #[test]
+    fn test_mutate_rate_1_tous_bits_inverses() {
+        let mut rng = PCGRng::seed(1);
+        let program = Program(0xDEAD_BEEF_CAFE_F00D);
+        assert_eq!(mutate(&program, &mut rng, 1.0), Program(!program.0));
+    }
+
+    #[test]
+    fn test_mutate_rate_0_05_modifie() {
+        // rate 0.05 × 64 bits ≈ 3.2 bits en moyenne : quasi certain que le programme change, mais on ne teste pas combien.
+        let mut rng = PCGRng::seed(1);
+        let program = Program(0x1234);
+        assert_ne!(mutate(&program, &mut rng, 0.05), program);
+    }
+
+    // ---------- Évaluation ----------
+
+    #[test]
+    fn test_evaluate_population_taille_et_contenu() {
+        let pop = initial_population(&mut PCGRng::seed(1));
+        let scored = evaluate_population(&pop);
+        assert_eq!(scored.len(), pop.len() as usize);
+        for (program, _) in &scored {
+            assert!(pop.contains(program));
+        }
+    }
+
+    #[test]
+    fn test_evaluate_programmes_identiques_meme_score() {
+        // Seeds partagés : trois programmes identiques obtiennent exactement le même score (aucune part de chance résiduelle).
+        let pop = vec![Program(42), Program(42), Program(42)];
+        let scored = evaluate_population(&pop);
+        assert_eq!(scored[0].1, scored[1].1);
+        assert_eq!(scored[1].1, scored[2].1);
+    }
+
+    // ---------- Sélection ----------
+
+    #[test]
+    fn test_select_survivors_prend_les_milleurs() {
+        // Liste déjà triée décroissant (contrat de select_survivors)
+        let scored = vec![
+            (Program(1), 50.0),
+            (Program(2), 30.0),
+            (Program(3), 10.0),
+            (Program(4), 5.0),
+        ];
+        let survivors = select_survivors(&scored);
+        assert_eq!(survivors, vec![Program(1), Program(2)]); // 4 × 0.5 = 2
+    }
+
+    #[test]
+    fn test_select_survivors_troncature_arrondie_en_dessous() {
+        // 5 éléments × 0.5 = 2.5 → tronqué à 2
+        let scored = vec![
+            (Program(1), 10.0),
+            (Program(2), 9.0),
+            (Program(3), 8.0),
+            (Program(4), 7.0),
+            (Program(5), 6.0),
+        ];
+        let survivors = select_survivors(&scored);
+        assert_eq!(survivors.len(), 2);
+    }
+
+    // ---------- Déterminisme ----------
+
+    #[test]
+    fn test_mutate_deterministe() {
+        let program = Program(123);
+        let a = mutate(&program, &mut PCGRng::seed(9), MUTATION_RATE);
+        let b = mutate(&program, &mut PCGRng::seed(9), MUTATION_RATE);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn test_evaluate_population_deterministe() {
+        let pop = initial_population(&mut PCGRng::seed(1));
+        let a = evaluate_population(&pop);
+        let b = evaluate_population(&pop);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn test_next_generation_deterministe() {
+        let survivors = vec![Program(1), Program(2)];
+        let a = next_generation(&survivors, &mut PCGRng::seed(3));
+        let b = next_generation(&survivors, &mut PCGRng::seed(3));
+        assert_eq!(a, b);
+    }
 }
