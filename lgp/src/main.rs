@@ -2,6 +2,7 @@ use prog64::config::{BASE_SEED};
 use env::{cartpole::CartPole, pcgrng::PCGRng};
 use prog64::evaluation::{evaluate_program};
 use prog64::evolution::{train};
+use prog64::encoding::{disassemble};
 
 fn main() {
     let seed = 1;
@@ -18,4 +19,7 @@ fn main() {
     let mut eval_rng = PCGRng::seed(BASE_SEED);
     let score = evaluate_program(&best, &mut env, &mut eval_rng);
     println!("Score de vérification : {}", score);
+
+    println!("=== Programme gagnant ===");
+    println!("{}", disassemble(&best));
 }

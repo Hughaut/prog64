@@ -23,14 +23,18 @@ pub fn evaluate_program(program: &Program, env: &mut CartPole, rng: &mut PCGRng)
     total_reward
 }
 
-pub fn evaluate_population(population: &[Program]) -> Vec<(Program, env::Score)> {
+/// Fonction d'évaluation d'une population de programmes
+/// Elle retourne un vecteur de tuples (program, score) pour chaque programme de la population
+/// Le score est la moyenne des scores obtenus sur NB_EPISODES_PER_EVAL épisodes
+/// On utilise une seed différente pour chaque épisode pour garantir la diversité des évaluationss
+pub fn evaluate_population(population: &[Program], seed_offset: u64) -> Vec<(Program, env::Score)> {
     let mut scored = Vec::with_capacity(population.len());
 
     for program in population {
         let mut total = 0.0;
         
         for episode in 0..NB_EPISODES_PER_EVAL {
-            let mut episode_rng = PCGRng::seed(BASE_SEED + episode as u64); // Seed unique pour chaque épisode
+            let mut episode_rng = PCGRng::seed(BASE_SEED + seed_offset + episode as u64); // Seed unique pour chaque épisode
             let mut env = CartPole::default();
             let score = evaluate_program(program, &mut env, &mut episode_rng);
             total += score;
@@ -40,6 +44,7 @@ pub fn evaluate_population(population: &[Program]) -> Vec<(Program, env::Score)>
     scored
 }
 
+/// Tests unitaires pour le module d'évaluation
 #[cfg(test)]
 mod tests_evaluation {
     use super::*;
@@ -85,7 +90,7 @@ mod tests_evaluation {
     #[test]
     fn test_evaluate_population_taille_et_contenu() {
         let pop = vec![Program(1), Program(2), Program(3)];
-        let scored = evaluate_population(&pop);
+        let scored = evaluate_population(&pop, 0);
         assert_eq!(scored.len(), pop.len() as usize);
         for (program, _) in &scored {
             assert!(pop.contains(program));
@@ -96,8 +101,8 @@ mod tests_evaluation {
     fn test_evaluate_population_deterministe() {
         // Deux évaluations de la même population donnent les mêmes scores
         let pop = vec![Program(1), Program(2), Program(3)];
-        let a = evaluate_population(&pop);
-        let b = evaluate_population(&pop);
+        let a = evaluate_population(&pop, 0);
+        let b = evaluate_population(&pop, 0);
         assert_eq!(a, b);
     }
 
@@ -106,7 +111,7 @@ mod tests_evaluation {
         // La propriété d'équité au niveau population : grâce aux seeds partagés (BASE_SEED + épisode), des programmes identiques
         // obtiennent exactement le même score, quel que soit leur ordre.
         let pop = vec![Program(42), Program(42), Program(42)];
-        let scored = evaluate_population(&pop);
+        let scored = evaluate_population(&pop, 0);
         assert_eq!(scored[0].1, scored[1].1);
         assert_eq!(scored[1].1, scored[2].1);
     }
@@ -123,14 +128,14 @@ mod tests_evaluation {
         }
         let moyenne_attendue = somme / NB_EPISODES_PER_EVAL as f32;
 
-        let scored = evaluate_population(&[program]);
+        let scored = evaluate_population(&[program], 0);
         assert_eq!(scored[0].1, moyenne_attendue);
     }
 
     #[test]
     fn test_evaluate_population_score_non_negatif() {
         let pop = initial_test_population(10);
-        let scored = evaluate_population(&pop);
+        let scored = evaluate_population(&pop, 0);
         for (_, score) in scored {
             assert!(score >= 0.0);
         }
