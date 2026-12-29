@@ -1,8 +1,10 @@
+//! Programme principal pour l'entrainement d'un programme de contrôle du CartPole
+
 use prog64::config::{BASE_SEED};
 use env::{cartpole::CartPole, pcgrng::PCGRng};
 use prog64::evaluation::{evaluate_program};
 use prog64::evolution::{train};
-use prog64::encoding::{disassemble};
+use prog64::program::{disassemble};
 
 fn main() {
     let seed = 1;

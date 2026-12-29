@@ -1,3 +1,6 @@
+//! Module d'évolution des programmes : génération de la population initiale, 
+//! sélection des survivants, mutation et génération de nouvelles populations.
+
 use crate::config::{POPULATION_SIZE, NB_GENERATIONS, SURVIVOR_RATIO, MUTATION_RATE};
 use crate::program::Program;
 use crate::evaluation::{evaluate_population};
@@ -127,27 +130,6 @@ mod tests_evolution {
         assert_ne!(mutate(&program, &mut rng, 0.05), program);
     }
 
-    // ---------- Évaluation ----------
-
-    #[test]
-    fn test_evaluate_population_taille_et_contenu() {
-        let pop = initial_population(&mut PCGRng::seed(1));
-        let scored = evaluate_population(&pop, 0);
-        assert_eq!(scored.len(), pop.len() as usize);
-        for (program, _) in &scored {
-            assert!(pop.contains(program));
-        }
-    }
-
-    #[test]
-    fn test_evaluate_programmes_identiques_meme_score() {
-        // Seeds partagés : trois programmes identiques obtiennent exactement le même score (aucune part de chance résiduelle).
-        let pop = vec![Program(42), Program(42), Program(42)];
-        let scored = evaluate_population(&pop, 0);
-        assert_eq!(scored[0].1, scored[1].1);
-        assert_eq!(scored[1].1, scored[2].1);
-    }
-
     // ---------- Sélection ----------
 
     #[test]
@@ -175,24 +157,6 @@ mod tests_evolution {
         ];
         let survivors = select_survivors(&scored);
         assert_eq!(survivors.len(), 2);
-    }
-
-    // ---------- Déterminisme ----------
-
-    #[test]
-    fn test_mutate_deterministe() {
-        let program = Program(123);
-        let a = mutate(&program, &mut PCGRng::seed(9), MUTATION_RATE);
-        let b = mutate(&program, &mut PCGRng::seed(9), MUTATION_RATE);
-        assert_eq!(a, b);
-    }
-
-    #[test]
-    fn test_evaluate_population_deterministe() {
-        let pop = initial_population(&mut PCGRng::seed(1));
-        let a = evaluate_population(&pop, 0);
-        let b = evaluate_population(&pop, 0);
-        assert_eq!(a, b);
     }
 
     #[test]

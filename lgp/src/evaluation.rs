@@ -1,3 +1,5 @@
+//! Module d'évaluation des programmes et de la population
+
 use crate::config::{NB_EPISODES_PER_EVAL, BASE_SEED};
 use crate::program::Program;
 use env::{cartpole::CartPole, pcgrng::PCGRng, Environment};
@@ -6,6 +8,7 @@ use env::{cartpole::CartPole, pcgrng::PCGRng, Environment};
 /// Elle joue un épisode complet et retourne le nombre de pas effectués
 /// On utilise env.resest pour initialiser l'environnement aléatoirement
 /// Puis on exectute le programme jusqu'à ce que donne = true
+/// Il réinitialise l'environnement et le score est la somme de pas tenus (1 point par pas)
 pub fn evaluate_program(program: &Program, env: &mut CartPole, rng: &mut PCGRng) -> env::Score {
     let mut total_reward = 0.0;
     let mut done = false;
@@ -26,7 +29,8 @@ pub fn evaluate_program(program: &Program, env: &mut CartPole, rng: &mut PCGRng)
 /// Fonction d'évaluation d'une population de programmes
 /// Elle retourne un vecteur de tuples (program, score) pour chaque programme de la population
 /// Le score est la moyenne des scores obtenus sur NB_EPISODES_PER_EVAL épisodes
-/// On utilise une seed différente pour chaque épisode pour garantir la diversité des évaluationss
+/// On utilise une seed différente pour chaque épisode pour garantir la diversité des évaluations
+/// On utilise un offset de seed pour chaque génération pour garantir la diversité des évaluations entre générations
 pub fn evaluate_population(population: &[Program], seed_offset: u64) -> Vec<(Program, env::Score)> {
     let mut scored = Vec::with_capacity(population.len());
 
@@ -44,7 +48,7 @@ pub fn evaluate_population(population: &[Program], seed_offset: u64) -> Vec<(Pro
     scored
 }
 
-/// Tests unitaires pour le module d'évaluation
+// Tests unitaires pour le module d'évaluation
 #[cfg(test)]
 mod tests_evaluation {
     use super::*;

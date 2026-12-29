@@ -1,4 +1,4 @@
-use crate::program::Program;
+//! Fonctions de décodage d'un programme de 64 bits en instructions lisibles
 
 /// Bits par instruction : 4 champs de 2 bits
 pub const BITS_PER_LINE: u8 = 8;
@@ -80,6 +80,7 @@ impl From<u8> for Op {
     }
 }
 
+/// Implementation de l'affichage pour Op pour afficher le programmme gagnant de manière lisible
 impl std::fmt::Display for Op {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let symbol = match self {
@@ -140,27 +141,6 @@ pub fn decode_instruction(program: u64, line: usize) -> Instruction {
     );
 
     Instruction { dest, reg, input, op }
-}
-
-/// Traduit un programme en texte lisible : une ligne par instruction,
-/// sous la forme "R[dest] = R[reg] <op> I[input]".
-/// Exemple : "000: R3 = R1 / I2"
-pub fn disassemble(program: &Program) -> String {
-    let mut lines = Vec::with_capacity(NB_LINES);
-
-    for line in 0..NB_LINES {
-        let instr = decode_instruction(program.0, line);
-        lines.push(format!(
-            "{:3}: R{} = R{} {} I{}",
-            line,
-            instr.dest as usize,
-            instr.reg as usize,
-            instr.op,
-            instr.input as usize
-        ));
-    }
-
-    lines.join("\n")
 }
 
 #[cfg(test)]
@@ -242,19 +222,5 @@ mod tests_encoding {
             assert_eq!(instr.reg, Reg::R0);
             assert_eq!(instr.dest, Reg::R0);
         }
-    }
-
-    #[test]
-    fn test_disassemble() {
-        // ligne 0 : OP=Div(11) INPUT=I2(10) REG=R1(01) DEST=R3(11) → 0b11_10_01_11
-        // ligne 1 : OP=Add(00) INPUT=I0(00) REG=R0(00) DEST=R0(00) → 0
-        let program = Program((0b11_10_01_11u64) | (0u64 << 8));
-
-        let text = disassemble(&program);
-        let lines: Vec<&str> = text.lines().collect();
-
-        assert_eq!(lines[0], "  0: R3 = R1 / I2");
-        assert_eq!(lines[1], "  1: R0 = R0 + I0");
-        assert_eq!(lines.len(), NB_LINES as usize); // 8 lignes, même si 0
     }
 }

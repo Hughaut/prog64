@@ -1,6 +1,6 @@
 //! Paramètres de configuration pour l'entrainement des programmes
 
-/// Paramètres d'entrainement
+
 /// Seed de base
 pub const BASE_SEED: u64 = 1;
 /// Taille de la population
